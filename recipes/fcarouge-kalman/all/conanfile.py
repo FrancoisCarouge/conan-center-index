@@ -21,7 +21,22 @@ class FcarougeKalmanConan(ConanFile):
     implements = ["auto_header_only"]
 
     @property
+    def _min_cppstd(self):
+        # Conan's highest msvc standard is 23, which selects /std:c++latest
+        if Version(self.version) >= "0.6.0" and self.settings.compiler != "msvc":
+            return 26
+        return 23
+
+    @property
     def _minimum_compilers_version(self):
+        if Version(self.version) >= "0.6.0":
+            # Compilers need to support C++26
+            return {
+                "msvc": "195",
+                "gcc": "14",
+                "clang": "20",
+                "apple-clang": "17",
+            }
         # Compilers need to support C++23 and print library
         return {
             "msvc": "193",
@@ -31,12 +46,16 @@ class FcarougeKalmanConan(ConanFile):
         }
 
     def validate(self):
-        check_min_cppstd(self, 23)
+        check_min_cppstd(self, self._min_cppstd)
         minimum_version = self._minimum_compilers_version.get(str(self.settings.compiler), False)
         if minimum_version and Version(self.settings.compiler.version) < minimum_version:
             raise ConanInvalidConfiguration(
                 f"{self.ref} requires at least version {minimum_version} of the {self.settings.compiler} compiler."
             )
+
+    def build_requirements(self):
+        if Version(self.version) >= "0.6.0":
+            self.tool_requires("cmake/[>=4.3]")
 
     def layout(self):
         cmake_layout(self, src_folder="src")
